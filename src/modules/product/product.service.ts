@@ -173,6 +173,7 @@ const deleteProduct = async (user: SessionUser, id: unknown): Promise<void> => {
     await productCollection.deleteOne({ _id: product._id });
 };
 
+
 export default {
     listProducts,
     getProductById,

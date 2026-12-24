@@ -55,6 +55,9 @@ const deleteProduct = async (req: Request, res: Response, next: NextFunction): P
     }
 };
 
+
+
+
 export default {
     listProducts,
     getProduct,
