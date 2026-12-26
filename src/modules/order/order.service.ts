@@ -3,6 +3,7 @@ import type { SessionUser } from "../../middleware/auth.ts";
 import { HttpError } from "../../utils/http-error.ts";
 import { db } from "../../config/db.ts";
 import { productCollection, type IProduct } from "../product/product.model.ts";
+import { paymentCollection } from "../payment/payment.model.ts";
 import {
     orderCollection,
     toOrderDTO,
@@ -376,6 +377,18 @@ const updateOrderStatus = async (
         { _id: order._id },
         { $set: { status, payment, updatedAt: new Date() } },
     );
+
+    // Keep the Payment collection in sync with the order: both a buyer
+    // cancellation and a seller refund end with status "cancelled", so every
+    // payment record for this order must now read "refunded" in My Payments,
+    // Seller Transactions and the admin transaction list. Orders without a
+    // payment record (direct, unpaid checkouts) simply match nothing.
+    if (status === "cancelled") {
+        await paymentCollection.updateMany(
+            { orderId: order.orderId },
+            { $set: { status: "refunded", updatedAt: new Date() } },
+        );
+    }
 
     const updated = await orderCollection.findOne({ _id: order._id });
     if (!updated) {

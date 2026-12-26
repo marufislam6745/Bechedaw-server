@@ -9,6 +9,7 @@ import {
     toPaymentDTO,
     type IPayment,
     type PaymentDTO,
+    type PaymentStatus,
 } from "./payment.model.ts";
 
 /** Base URL the buyer returns to after Stripe (success / cancel pages). */
@@ -90,10 +91,9 @@ const createCheckoutSession = async (
     // session for the same buyer and cart while the first one is still open.
     try {
         const open = await stripe.checkout.sessions.list({ status: "open", limit: 20 });
-        const reusable = open.data.find(
-            (session) =>
-                session.client_reference_id === user.id &&
-                session.metadata?.items === itemsMeta,
+        const reusable = open.data.find((session) =>
+            session.client_reference_id === user.id &&
+            session.metadata?.items === itemsMeta,
         );
         if (reusable?.url) {
             return { url: reusable.url, sessionId: reusable.id };
@@ -329,11 +329,16 @@ const recordPaidSession = async (session: Stripe.Checkout.Session): Promise<void
  *  - admins see every payment transaction on the platform (any status),
  *  - sellers see the successful payments for their own products,
  *  - buyers only see the successful payments they made.
+ *
+ * "Successful" includes `refunded`: once an order cancellation flips the
+ * payment to `refunded` it must stay visible (the dashboards' Refunded
+ * filter and refund totals read from these lists).
  */
 const visibilityFilter = (user: SessionUser): Filter<IPayment> => {
+    const succeeded: PaymentStatus[] = ["paid", "refunded"];
     if (user.role === "admin") return {};
-    if (user.role === "seller") return { sellerId: user.id, status: "paid" };
-    return { buyerId: user.id, status: "paid" };
+    if (user.role === "seller") return { sellerId: user.id, status: { $in: succeeded } };
+    return { buyerId: user.id, status: { $in: succeeded } };
 };
 
 const listPayments = async (user: SessionUser): Promise<PaymentDTO[]> => {
