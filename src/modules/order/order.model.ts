@@ -29,6 +29,12 @@ export interface IOrder {
     deliveryDate: string;
     /** Buyer contact number for delivery updates, empty when not collected. */
     contactNumber: string;
+    /**
+     * Stripe Checkout session that paid for this order. Only stamped on
+     * webhook-confirmed orders; lets the webhook recover an interrupted
+     * write instead of creating the order (and reserving stock) twice.
+     */
+    stripeSessionId?: string;
     createdAt: Date;
     updatedAt: Date;
 }

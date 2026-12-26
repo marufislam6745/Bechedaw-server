@@ -20,6 +20,15 @@ interface OrderItemInput {
     qty: number;
 }
 
+/** Buyer identity used when writing orders (session user or webhook metadata). */
+export interface OrderBuyer {
+    id: string;
+    name?: string;
+    email?: string;
+}
+
+export type { OrderItemInput };
+
 const isObjectId = (value: unknown): value is string =>
     typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
 
@@ -162,23 +171,38 @@ const findOrderById = async (id: unknown): Promise<IOrder> => {
 };
 
 /**
- * Persists a checkout: one order document per line item in the MongoDB
- * `orders` collection. Stock is validated up front and then reserved
- * atomically so two buyers can never oversell the same listing.
+ * Parses and validates the shared request body of `POST /api/v1/orders` and
+ * the Stripe checkout endpoint (same rules, same error messages).
  */
-const createOrder = async (user: SessionUser, body: unknown): Promise<OrderDTO[]> => {
+export interface CheckoutInput {
+    items: OrderItemInput[];
+    address: string;
+    method: string;
+    deliveryDate: string;
+    contactNumber: string;
+}
+
+export const parseCheckoutBody = (body: unknown): CheckoutInput => {
     if (!body || typeof body !== "object") {
         throw new HttpError(400, "Request body must be an object");
     }
     const data = body as Record<string, unknown>;
 
-    const items = readItems(data.items);
-    const address = readOptionalString(data.address, "Shipping address", "Address on file");
-    const method = readOptionalString(data.method, "Payment method", "Card");
-    const deliveryDate = readDeliveryDate(data.deliveryDate);
-    const contactNumber = readContactNumber(data.contactNumber);
+    return {
+        items: readItems(data.items),
+        address: readOptionalString(data.address, "Shipping address", "Address on file"),
+        method: readOptionalString(data.method, "Payment method", "Card"),
+        deliveryDate: readDeliveryDate(data.deliveryDate),
+        contactNumber: readContactNumber(data.contactNumber),
+    };
+};
 
-    // Phase 1 — validate every product before mutating anything.
+/**
+ * Phase 1 — validate every product before mutating anything. Shared by the
+ * direct order API and by the Stripe checkout builder (which must quote the
+ * exact products and prices it will charge for).
+ */
+export const loadProductsForItems = async (items: OrderItemInput[]): Promise<IProduct[]> => {
     const products: IProduct[] = [];
     for (const item of items) {
         const product = await productCollection.findOne({ _id: new ObjectId(item.productId) });
@@ -193,8 +217,37 @@ const createOrder = async (user: SessionUser, body: unknown): Promise<OrderDTO[]
         }
         products.push(product);
     }
+    return products;
+};
+
+export interface PersistOrderOptions {
+    address: string;
+    method: string;
+    deliveryDate: string;
+    contactNumber: string;
+    /** Stripe Checkout session that paid for these orders, when applicable. */
+    stripeSessionId?: string;
+    /** Orders settled by a completed Stripe payment start as paid. */
+    payment?: PaymentStatus;
+}
+
+/**
+ * Persists a checkout: one order document per line item in the MongoDB
+ * `orders` collection. Stock is validated up front and then reserved
+ * atomically so two buyers can never oversell the same listing.
+ *
+ * Used by the direct order API and by the Stripe webhook (after the payment
+ * succeeded) — both share the same validation, stock and rollback rules.
+ */
+export const persistOrders = async (
+    buyer: OrderBuyer,
+    items: OrderItemInput[],
+    options: PersistOrderOptions,
+): Promise<OrderDTO[]> => {
+    const products = await loadProductsForItems(items);
 
     const now = new Date();
+    const payment = options.payment ?? "pending";
     const created: OrderDTO[] = [];
     const inserted: ObjectId[] = [];
     const reserved: { productId: ObjectId; qty: number }[] = [];
@@ -234,19 +287,20 @@ const createOrder = async (user: SessionUser, body: unknown): Promise<OrderDTO[]
                 emoji: "📦",
                 qty: item.qty,
                 amount: Math.round(product.price * item.qty * 100) / 100,
-                buyerId: user.id,
-                buyer: user.name || user.email || "Buyer",
+                buyerId: buyer.id,
+                buyer: buyer.name || buyer.email || "Buyer",
                 sellerId: typeof product.sellerId === "string" ? product.sellerId : "",
                 seller:
                     typeof product.seller === "string" && product.seller.trim()
                         ? product.seller
                         : "Marketplace seller",
                 status: "pending",
-                payment: "pending",
-                method,
-                address,
-                deliveryDate,
-                contactNumber,
+                payment,
+                method: options.method,
+                address: options.address,
+                deliveryDate: options.deliveryDate,
+                contactNumber: options.contactNumber,
+                ...(options.stripeSessionId ? { stripeSessionId: options.stripeSessionId } : {}),
                 createdAt: now,
                 updatedAt: now,
             };
@@ -262,6 +316,14 @@ const createOrder = async (user: SessionUser, body: unknown): Promise<OrderDTO[]
     }
 
     return created;
+};
+
+/**
+ * Persists a direct checkout placed from a signed-in session.
+ */
+const createOrder = async (user: SessionUser, body: unknown): Promise<OrderDTO[]> => {
+    const input = parseCheckoutBody(body);
+    return persistOrders(user, input.items, input);
 };
 
 /**
