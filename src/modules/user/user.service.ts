@@ -19,9 +19,13 @@ const loadAllUser = async (): Promise<UserDTO[]> => {
 };
 
 /**
- * Suspends or reactivates an account. Only admins reach this service
- * (guarded by `requireAdmin` on the route) and nobody may suspend
- * their own account, so the platform always keeps an active admin.
+ * Sets the single `status` field of an account: admins suspend/reactivate
+ * accounts and activate `pending` sellers from here (guarded by
+ * `requireAdmin` on the route). Nobody may suspend their own account, so
+ * the platform always keeps an active admin. Both the Next.js route guards
+ * and the `requireSeller` API middleware read `status` per request, so a
+ * `pending` → `active` change unlocks the Seller Dashboard on the seller's
+ * very next request.
  */
 const updateUserStatus = async (
     admin: SessionUser,

@@ -1,10 +1,15 @@
 import type { Collection, ObjectId } from "mongodb";
 import { db } from "../../config/db.ts";
 
-export type AccountStatus = "active" | "suspended";
+/**
+ * Single lifecycle field stored on the `user` document as `status`:
+ * - `pending`   — registered with the seller role, awaiting admin activation
+ *                 (blocked from seller features until then)
+ * - `active`    — normal, fully enabled account
+ * - `suspended` — locked out everywhere until an admin reactivates it
+ */
+export type AccountStatus = "active" | "suspended" | "pending";
 export type UserRole = "user" | "seller" | "admin";
-/** Set by the admin seller-application approval flow (only ever `approved`). */
-export type SellerStatus = "pending" | "approved" | "rejected";
 
 /** Raw `user` document as stored by better-auth (plus the admin status field). */
 export interface IUser {
@@ -15,9 +20,12 @@ export interface IUser {
     createdAt: Date;
     updatedAt: Date;
     role?: string;
+    /**
+     * The one and only account state. `pending` is written automatically
+     * when an account registers with the seller role; admins flip it to
+     * `active` from the All Sellers dashboard.
+     */
     status?: AccountStatus;
-    /** Written when a seller application is approved (role becomes `seller`). */
-    sellerStatus?: SellerStatus;
 }
 
 /** Serialised shape returned by the user API. */
@@ -27,7 +35,6 @@ export interface UserDTO {
     email: string;
     role: UserRole;
     status: AccountStatus;
-    sellerStatus: SellerStatus | null;
     emailVerified: boolean;
     createdAt: string;
     updatedAt: string;
@@ -44,8 +51,12 @@ export const toUserDTO = (user: IUser): UserDTO => ({
     name: typeof user.name === "string" ? user.name : "",
     email: typeof user.email === "string" ? user.email : "",
     role: toRole(user.role),
-    status: user.status === "suspended" ? "suspended" : "active",
-    sellerStatus: user.sellerStatus ?? null,
+    status:
+        user.status === "suspended"
+            ? "suspended"
+            : user.status === "pending"
+              ? "pending"
+              : "active",
     emailVerified: user.emailVerified === true,
     createdAt: toIsoDate(user.createdAt),
     updatedAt: toIsoDate(user.updatedAt),

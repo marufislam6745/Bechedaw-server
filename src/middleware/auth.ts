@@ -6,14 +6,19 @@ import { HttpError } from "../utils/http-error.ts";
 
 const SESSION_COOKIE_NAME = "better-auth.session_token";
 
-export type AccountStatus = "active" | "suspended";
+/**
+ * The single account lifecycle field on the `user` document: `active` and
+ * `suspended` gate every dashboard, `pending` additionally blocks sellers
+ * from the Seller Dashboard until an admin activates them.
+ */
+export type AccountStatus = "active" | "suspended" | "pending";
 
 export interface SessionUser {
     id: string;
     email: string;
     name: string;
     role: string;
-    /** Suspension state stored on the `user` document (defaults to active). */
+    /** Lifecycle state stored on the `user` document (defaults to active). */
     status: AccountStatus;
 }
 
@@ -109,7 +114,12 @@ export const resolveSessionUser = async (req: Request): Promise<SessionUser | nu
         email: typeof user.email === "string" ? user.email : "",
         name: typeof user.name === "string" ? user.name : "",
         role: typeof user.role === "string" && user.role ? user.role : "customer",
-        status: user.status === "suspended" ? "suspended" : "active",
+        status:
+            user.status === "suspended"
+                ? "suspended"
+                : user.status === "pending"
+                  ? "pending"
+                  : "active",
     };
 };
 
@@ -157,6 +167,16 @@ export const requireSeller = async (
         if (rejectIfSuspended(user, res)) return;
         if (user.role !== "seller" && user.role !== "admin") {
             res.status(403).json({ success: false, data: null, message: "Seller access required" });
+            return;
+        }
+        // Registered sellers wait in `pending` until an admin activates them
+        // before they may use any seller-only feature (product publishing, ...).
+        if (user.role === "seller" && user.status === "pending") {
+            res.status(403).json({
+                success: false,
+                data: null,
+                message: "Your seller account is pending activation — an admin must set your status to active.",
+            });
             return;
         }
         req.user = user;

@@ -192,7 +192,7 @@ const readDecision = (value: unknown): SellerApplicationStatus => {
  * Admin review of a pending application.
  *
  * - `approved`: the application is stored as approved AND the applicant's
- *   account is promoted from `user` to `seller` with `sellerStatus: approved`
+ *   account is promoted from `user` to `seller` with `status: active`
  *   (the session picks the new role up on the next request).
  * - `rejected`: the applicant's role is left untouched and a rejection
  *   notification is written to their notification feed.
@@ -244,7 +244,7 @@ const reviewApplication = async (
             {
                 $set: {
                     role: "seller",
-                    sellerStatus: "approved",
+                    status: "active",
                     updatedAt: now,
                 },
             },
