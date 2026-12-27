@@ -95,6 +95,7 @@ const findOwnedProduct = async (id: unknown, user: SessionUser): Promise<IProduc
     return product;
 };
 
+
 const listProducts = async (): Promise<ProductDTO[]> => {
     const products = await productCollection.find({}).sort({ createdAt: -1 }).toArray();
     return products.map(toProductDTO);
@@ -173,6 +174,10 @@ const deleteProduct = async (user: SessionUser, id: unknown): Promise<void> => {
     await productCollection.deleteOne({ _id: product._id });
 };
 
+const feturedProduct = async (): Promise<ProductDTO[]> => {
+    const products = await productCollection.find({status:"active"}).sort({ createdAt: -1 }).limit(6).toArray();
+    return products.map(toProductDTO);
+};
 
 export default {
     listProducts,
@@ -181,4 +186,5 @@ export default {
     createProduct,
     updateProduct,
     deleteProduct,
+    feturedProduct
 };

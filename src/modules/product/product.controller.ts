@@ -1,6 +1,12 @@
 import type { NextFunction, Request, Response } from "express";
 import productService from "./product.service.ts";
 
+
+const feturedProducts=async (req: Request, res: Response, next: NextFunction): Promise<void> =>{
+    const product=await productService.feturedProduct()
+    res.send(product)
+}
+
 const listProducts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const products = await productService.listProducts();
@@ -59,6 +65,7 @@ const deleteProduct = async (req: Request, res: Response, next: NextFunction): P
 
 
 export default {
+    feturedProducts,
     listProducts,
     getProduct,
     listMyProducts,

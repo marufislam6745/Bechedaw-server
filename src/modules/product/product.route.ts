@@ -5,6 +5,7 @@ import productController from "./product.controller.ts";
 export const productRouter = express.Router();
 
 productRouter.get("/", productController.listProducts);
+productRouter.get("/feture",productController.feturedProducts)
 productRouter.get("/mine", requireAuth, productController.listMyProducts);
 productRouter.get("/:id", productController.getProduct);
 productRouter.post("/", requireSeller, productController.createProduct);

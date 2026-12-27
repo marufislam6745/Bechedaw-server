@@ -1,4 +1,5 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import path from 'node:path';
 import router from './routes/index.ts';
 import cors from 'cors';
 import { HttpError } from './utils/http-error.ts';
@@ -6,6 +7,11 @@ import { HttpError } from './utils/http-error.ts';
 const app: Express = express();
 
 app.use(cors({ origin: true, credentials: true }))
+
+// Seller application documents (NID / verification files) uploaded through
+// POST /api/v1/seller-applications are stored under `uploads/` and served
+// from here so admins and applicants can preview them.
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
 
 // Stripe verifies webhook payloads against the RAW request body, so this
 // path must be read before express.json() parses it away. body-parser

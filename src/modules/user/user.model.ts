@@ -3,6 +3,8 @@ import { db } from "../../config/db.ts";
 
 export type AccountStatus = "active" | "suspended";
 export type UserRole = "user" | "seller" | "admin";
+/** Set by the admin seller-application approval flow (only ever `approved`). */
+export type SellerStatus = "pending" | "approved" | "rejected";
 
 /** Raw `user` document as stored by better-auth (plus the admin status field). */
 export interface IUser {
@@ -14,6 +16,8 @@ export interface IUser {
     updatedAt: Date;
     role?: string;
     status?: AccountStatus;
+    /** Written when a seller application is approved (role becomes `seller`). */
+    sellerStatus?: SellerStatus;
 }
 
 /** Serialised shape returned by the user API. */
@@ -23,6 +27,7 @@ export interface UserDTO {
     email: string;
     role: UserRole;
     status: AccountStatus;
+    sellerStatus: SellerStatus | null;
     emailVerified: boolean;
     createdAt: string;
     updatedAt: string;
@@ -40,6 +45,7 @@ export const toUserDTO = (user: IUser): UserDTO => ({
     email: typeof user.email === "string" ? user.email : "",
     role: toRole(user.role),
     status: user.status === "suspended" ? "suspended" : "active",
+    sellerStatus: user.sellerStatus ?? null,
     emailVerified: user.emailVerified === true,
     createdAt: toIsoDate(user.createdAt),
     updatedAt: toIsoDate(user.updatedAt),
