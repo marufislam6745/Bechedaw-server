@@ -6,7 +6,7 @@ import { HttpError } from './utils/http-error.ts';
 
 const app: Express = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL , credentials: true }))
+app.use(cors({ origin: true , credentials: true }))
 
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
 
