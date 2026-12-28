@@ -76,10 +76,8 @@ const uploadDocument = (
 /* --------------------------------------------------------------- routes */
 
 // Applicants submit their own application (multipart: businessName,
-// description and the `document` file).
-sellerApplicationRouter.post("/", requireAuth, uploadDocument, sellerApplicationController.createApplication);
 
-// The caller's latest application — drives the status card on
+sellerApplicationRouter.post("/", requireAuth, uploadDocument, sellerApplicationController.createApplication);
 // /dashboard/user/become-seller.
 sellerApplicationRouter.get("/mine", requireAuth, sellerApplicationController.getMyApplication);
 

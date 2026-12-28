@@ -8,15 +8,9 @@ const app: Express = express();
 
 app.use(cors({ origin: true, credentials: true }))
 
-// Seller application documents (NID / verification files) uploaded through
-// POST /api/v1/seller-applications are stored under `uploads/` and served
-// from here so admins and applicants can preview them.
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
 
-// Stripe verifies webhook payloads against the RAW request body, so this
-// path must be read before express.json() parses it away. body-parser
-// skips itself for requests whose body was already read (req._body), so the
-// later express.json() call is a harmless no-op for this route.
+
 app.use('/api/v1/payments/webhook', express.raw({ type: 'application/json' }))
 
 app.use(express.json());
