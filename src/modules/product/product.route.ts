@@ -8,6 +8,6 @@ productRouter.get("/", productController.listProducts);
 productRouter.get("/feture",productController.feturedProducts)
 productRouter.get("/mine", requireAuth, productController.listMyProducts);
 productRouter.get("/:id", productController.getProduct);
-productRouter.post("/", requireSeller, productController.createProduct);
+productRouter.post("/",requireAuth, requireSeller, productController.createProduct);
 productRouter.patch("/:id", requireAuth, productController.updateProduct);
 productRouter.delete("/:id", requireAuth, productController.deleteProduct);
